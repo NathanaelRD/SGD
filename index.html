@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGD BEISBOL - Sistema de Gestión Deportiva</title>
+    
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        :root {
+            --primary: #003366;
+            --secondary: #cc0000;
+            --accent: #f0f0f0;
+            --text: #333;
+            --grass: #2e7d32;
+            --white: #ffffff;
+            --border: #ddd;
+            --gold: #FFD700;
+            --dark: #1a1a2e;
+            --light-gray: #f8f9fa;
+            --shadow: 0 4px 20px rgba(0,0,0,0.15);
+            --success: #22c55e;
+            --warning: #f59e0b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; color: var(--text); }
+        
+        /* === LOGIN SCREEN === */
+        #login-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, var(--dark) 0%, var(--primary) 100%);
+            display: flex; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .login-card {
+            background: white; padding: 40px; border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3); width: 100%; max-width: 400px; text-align: center;
+        }
+        .login-logo { font-size: 32px; font-weight: 800; color: var(--primary); margin-bottom: 10px; }
+        .login-logo span { color: var(--secondary); }
+        .login-subtitle { color: #666; margin-bottom: 30px; font-size: 14px; }
+        .login-form input {
+            width: 100%; padding: 14px; margin: 10px 0; border: 2px solid var(--border);
+            border-radius: 8px; font-size: 14px; transition: 0.3s;
+        }
+        .login-form input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(0,51,102,0.1); }
+        .login-form .btn { width: 100%; margin-top: 20px; }
+        .login-links { margin-top: 20px; font-size: 13px; }
+        .login-links a { color: var(--primary); cursor: pointer; text-decoration: none; }
+        .login-links a:hover { text-decoration: underline; }
+        .admin-badge {
+            background: var(--gold); color: var(--dark); padding: 3px 10px;
+            border-radius: 12px; font-size: 11px; font-weight: bold; margin-left: 10px;
+        }
+        .error-msg {
+            background: #fee2e2; color: #dc2626; padding: 10px; border-radius: 6px;
+            margin-top: 10px; font-size: 13px; border-left: 4px solid #dc2626;
+        }
+        .loading { text-align: center; padding: 20px; color: #666; }
+
+        /* === APP CONTAINER === */
+        .app-container { display: none; height: 100vh; overflow: hidden; }
+        .app-container.active { display: flex; }
+        
+        .sidebar { 
+            width: 260px; background: var(--dark); color: white; display: flex; 
+            flex-direction: column; box-shadow: 4px 0 15px rgba(0,0,0,0.3); z-index: 10;
+        }
+        .brand { 
+            padding: 20px 25px; font-size: 20px; font-weight: bold; 
+            border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; 
+            align-items: center; gap: 10px; background: linear-gradient(135deg, var(--primary), var(--secondary));
+            justify-content: space-between;
+        }
+        .brand span { color: var(--gold); }
+        .user-info { font-size: 12px; opacity: 0.9; text-align: right; }
+        .nav-menu { flex: 1; padding-top: 20px; }
+        .nav-btn { 
+            background: none; border: none; color: rgba(255,255,255,0.7); 
+            width: 100%; padding: 14px 25px; text-align: left; 
+            cursor: pointer; font-size: 14px; transition: 0.3s; display: flex; align-items: center; gap: 12px;
+        }
+        .nav-btn:hover { background: rgba(255,255,255,0.1); color: white; transform: translateX(5px); }
+        .nav-btn.active { background: linear-gradient(90deg, var(--secondary), transparent); color: white; border-left: 4px solid var(--gold); }
+
+        .main-content { flex: 1; padding: 25px; overflow-y: auto; position: relative; }
+        
+        .card { background: var(--white); padding: 20px; border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 20px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 3px solid var(--accent); padding-bottom: 12px; }
+        h2 { margin: 0; color: var(--primary); font-size: 20px; font-weight: 700; }
+
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+        .form-group { margin-bottom: 8px; }
+        label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 12px; color: #555; }
+        input, select { width: 100%; padding: 10px; border: 2px solid var(--border); border-radius: 6px; font-size: 13px; }
+        input:focus, select:focus { border-color: var(--primary); outline: none; }
+        
+        .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; transition: 0.3s; font-size: 13px; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), #004080); color: white; }
+        .btn-danger { background: linear-gradient(135deg, var(--secondary), #990000); color: white; }
+        .btn-success { background: linear-gradient(135deg, var(--grass), #1b5e20); color: white; }
+        .btn-gold { background: linear-gradient(135deg, var(--gold), #FFA500); color: var(--dark); }
+        .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+        .btn-sm { padding: 6px 12px; font-size: 11px; }
+        .btn-toggle { 
+            padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: bold; 
+            border: none; cursor: pointer; transition: all 0.3s;
+        }
+        .btn-toggle.active { background: var(--success); color: white; }
+        .btn-toggle.inactive { background: #9ca3af; color: white; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; color: #555; font-weight: 600; }
+        tr:hover { background: #f1f1f1; }
+
+        /* Ficha de Jugador */
+        .player-profile { display: flex; gap: 25px; flex-wrap: wrap; }
+        .profile-header { 
+            flex: 1; min-width: 280px; background: linear-gradient(135deg, var(--primary), #004080); 
+            color: white; padding: 25px; border-radius: 8px; position: relative; overflow: hidden; 
+        }
+        .profile-header::after { content: '⚾'; position: absolute; right: -15px; bottom: -25px; font-size: 120px; opacity: 0.1; }
+        .player-number { font-size: 50px; font-weight: bold; opacity: 0.3; position: absolute; top: 10px; right: 15px; }
+        .profile-body { flex: 2; min-width: 280px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 15px; }
+        .stat-box { background: #f8f9fa; padding: 12px; text-align: center; border-radius: 6px; border: 1px solid var(--border); }
+        .stat-val { font-size: 20px; font-weight: bold; color: var(--primary); display: block; }
+        .stat-label { font-size: 10px; color: #666; text-transform: uppercase; }
+
+        /* Partidos UI - COMPACTO */
+        .games-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+        .games-title { font-size: 24px; font-weight: 800; color: var(--dark); display: flex; align-items: center; gap: 10px; }
+        .games-title::before { content: '⚾'; font-size: 28px; }
+        .filter-tabs { display: flex; gap: 5px; background: white; padding: 3px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .filter-tab { padding: 8px 15px; border: none; background: transparent; color: #666; cursor: pointer; border-radius: 6px; font-weight: 600; font-size: 12px; }
+        .filter-tab.active { background: var(--primary); color: white; }
+        .games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 15px; }
+        .match-card { 
+            background: white; border-radius: 12px; overflow: hidden; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); transition: all 0.3s ease; border: 1px solid #eee;
+        }
+        .match-card:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.15); }
+        .match-card.live { border: 2px solid var(--secondary); }
+        .match-header { 
+            background: linear-gradient(135deg, var(--primary), var(--dark)); 
+            color: white; padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; 
+        }
+        .match-status { padding: 3px 10px; border-radius: 15px; font-weight: 700; font-size: 10px; text-transform: uppercase; }
+        .status-scheduled { background: #ffc107; color: #000; }
+        .status-in_progress { background: var(--secondary); color: white; animation: pulse 2s infinite; }
+        .status-finished { background: var(--grass); color: white; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        .match-teams { padding: 15px; display: flex; flex-direction: column; gap: 12px; }
+        .team-row { display: flex; align-items: center; justify-content: space-between; padding: 10px; background: #f8f9fa; border-radius: 8px; }
+        .team-info { display: flex; align-items: center; gap: 10px; flex: 1; }
+        .team-badge { 
+            width: 35px; height: 35px; background: linear-gradient(135deg, var(--primary), var(--secondary)); 
+            border-radius: 50%; display: flex; align-items: center; justify-content: center; 
+            color: white; font-weight: bold; font-size: 14px; 
+        }
+        .team-details h3 { margin: 0; font-size: 14px; color: var(--dark); font-weight: 700; }
+        .team-details span { font-size: 10px; color: #666; text-transform: uppercase; }
+        .team-score { 
+            font-size: 24px; font-weight: 800; color: var(--primary); min-width: 45px; text-align: center; 
+            background: white; padding: 8px 12px; border-radius: 8px; 
+        }
+        .team-score.winner { background: linear-gradient(135deg, var(--gold), #FFA500); color: var(--dark); }
+        .vs-divider { text-align: center; padding: 5px 0; color: #999; font-weight: 700; font-size: 12px; }
+        .match-footer { padding: 10px 15px; background: #f8f9fa; border-top: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .match-actions { display: flex; gap: 5px; }
+
+        /* Scoreboard Compacto */
+        .scoreboard-container { background: white; border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+        .scoreboard-header { background: linear-gradient(135deg, var(--dark), #2c3e50); color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+        .scoreboard-title h1 { font-size: 20px; font-weight: 800; margin: 0; color: white; }
+        .scoreboard-title p { margin: 5px 0 0; opacity: 0.8; font-size: 12px; }
+        .game-state-panel { display: flex; gap: 20px; align-items: center; background: rgba(255,255,255,0.1); padding: 10px 20px; border-radius: 10px; }
+        .bases-diamond { position: relative; width: 45px; height: 45px; transform: rotate(45deg); border: 2px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.2); }
+        .base { position: absolute; width: 10px; height: 10px; background: rgba(255,255,255,0.2); border-radius: 2px; }
+        .base.active { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+        .base-1 { bottom: -5px; right: -5px; } .base-2 { top: -5px; right: -5px; } .base-3 { top: -5px; left: -5px; } .home { bottom: -5px; left: -5px; background: white; }
+        .outs-counter { text-align: center; }
+        .outs-dots { display: flex; gap: 4px; justify-content: center; margin-top: 3px; }
+        .out-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.3); }
+        .out-dot.active { background: var(--secondary); }
+        .outs-label { font-size: 9px; text-transform: uppercase; opacity: 0.8; }
+        .inning-indicator { text-align: center; }
+        .inning-number { font-size: 20px; font-weight: 800; color: var(--gold); }
+        .inning-half { font-size: 10px; text-transform: uppercase; }
+        .inning-half span { color: var(--grass); font-weight: bold; }
+        .inning-half span.top { color: var(--secondary); }
+        .line-score-wrapper { padding: 15px; overflow-x: auto; }
+        .line-score-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 700px; font-size: 12px; }
+        .line-score-table thead th { background: var(--light-gray); color: #666; font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 10px 8px; text-align: center; border-bottom: 2px solid var(--primary); }
+        .line-score-table thead th:first-child { text-align: left; padding-left: 15px; width: 150px; }
+        .line-score-table thead th.rhe-header { background: var(--primary); color: white; }
+        .line-score-table tbody td { padding: 0; text-align: center; border-bottom: 1px solid #eee; height: 45px; }
+        .line-score-table tbody td:first-child { text-align: left; padding-left: 15px; background: white; border-right: 2px solid #eee; }
+        .team-name-cell { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+        .team-logo-mini { width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 14px; }
+        .team-logo-mini.away { background: linear-gradient(135deg, var(--primary), #004080); }
+        .team-logo-mini.home { background: linear-gradient(135deg, var(--secondary), #990000); }
+        .inning-input { width: 100%; height: 100%; border: none; text-align: center; font-size: 16px; font-weight: 700; color: var(--dark); background: transparent; }
+        .inning-input:focus { background: #bbdefb; outline: none; }
+        .inning-input.has-runs { color: var(--primary); background: #e3f2fd; }
+        .rhe-cell { background: var(--light-gray); font-weight: 800; font-size: 18px; color: var(--primary); border-left: 2px solid var(--primary); }
+        .rhe-cell.home { background: linear-gradient(135deg, #ffebee, #ffcdd2); color: var(--secondary); border-left: 2px solid var(--secondary); }
+        .scoreboard-controls { background: var(--light-gray); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; }
+        .inning-navigation { display: flex; align-items: center; gap: 10px; background: white; padding: 5px 12px; border-radius: 8px; }
+        .nav-btn-circle { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--primary); background: white; color: var(--primary); font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .nav-btn-circle:hover:not(:disabled) { background: var(--primary); color: white; }
+        .nav-btn-circle:disabled { opacity: 0.3; cursor: not-allowed; }
+        .extra-inning-panel { background: linear-gradient(135deg, #fff3cd, #ffeaa7); border: 2px solid #ffc107; border-radius: 8px; padding: 10px 15px; display: flex; align-items: center; gap: 10px; font-size: 12px; }
+        .stats-section { padding: 20px; background: #f8f9fa; border-top: 1px solid #ddd; }
+        .stats-section h3 { color: var(--primary); margin-bottom: 15px; font-size: 16px; }
+        .batting-event-panel { background: white; padding: 15px; border-radius: 10px; margin-bottom: 20px; border-left: 4px solid var(--grass); }
+        .event-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+        .event-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .event-btn { padding: 8px; border: 2px solid #eee; background: white; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 11px; text-align: center; }
+        .event-btn:hover { border-color: var(--primary); background: #f0f4f8; }
+        .event-btn.hit { border-color: var(--grass); color: var(--grass); }
+        .event-btn.hit:hover { background: var(--grass); color: white; }
+        .event-btn.out { border-color: var(--secondary); color: var(--secondary); }
+        .event-btn.out:hover { background: var(--secondary); color: white; }
+        .event-btn.special { border-color: var(--gold); color: #b78900; }
+        .event-btn.special:hover { background: var(--gold); color: var(--dark); }
+        .event-btn.active-event { background: var(--primary); color: white; border-color: var(--primary); }
+        .last-play-log { margin-top: 10px; padding: 8px; background: #e3f2fd; border-radius: 4px; font-size: 12px; color: var(--primary); font-style: italic; }
+        .stats-table { width: 100%; background: white; border-radius: 8px; overflow: hidden; font-size: 12px; }
+        .stats-table thead { background: var(--primary); color: white; }
+        .stats-table thead th { padding: 10px; font-size: 10px; text-transform: uppercase; font-weight: 600; }
+        .stats-table tbody td { padding: 10px; text-align: center; border-bottom: 1px solid #eee; }
+        .stats-table tbody td:first-child { text-align: left; font-weight: 600; }
+
+        /* === USUARIOS MENU === */
+        .user-card { 
+            display: flex; align-items: center; justify-content: space-between; 
+            padding: 15px; background: white; border-radius: 8px; margin-bottom: 10px; 
+            border-left: 4px solid var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .user-card.admin { border-left-color: var(--gold); background: linear-gradient(135deg, #fff9e6, #fff); }
+        .user-card.inactive { opacity: 0.6; border-left-color: #9ca3af; background: #f3f4f6; }
+        .user-info-card { flex: 1; }
+        .user-name { font-weight: 700; color: var(--dark); font-size: 15px; }
+        .user-email { font-size: 12px; color: #666; margin-top: 3px; }
+        .user-role { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; margin-top: 5px; }
+        .user-role.admin { background: var(--gold); color: var(--dark); }
+        .user-role.user { background: #e3f2fd; color: var(--primary); }
+        .user-status { 
+            display: inline-flex; align-items: center; gap: 4px; 
+            padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; margin-left: 8px;
+        }
+        .user-status.active { background: #dcfce7; color: var(--success); }
+        .user-status.inactive { background: #fee2e2; color: var(--secondary); }
+        .user-actions { display: flex; gap: 5px; align-items: center; }
+
+        /* Health Conditions */
+        .health-section { background: #f0fff4; border: 1px solid #9ae6b4; border-radius: 8px; padding: 15px; margin-top: 10px; }
+        .health-section h4 { color: var(--grass); margin-bottom: 10px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+        .health-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+        .health-option { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+        .health-option input { width: auto; margin: 0; }
+        .health-option.healthy { grid-column: 1 / -1; background: #c6f6d5; padding: 8px; border-radius: 6px; }
+        .health-option.healthy input:checked ~ span { font-weight: bold; color: var(--grass); }
+
+        .hidden { display: none !important; }
+        .created-by { font-size: 10px; color: #999; margin-top: 3px; }
+        .no-players-msg {
+            background: #fff3cd; color: #856404; padding: 10px 15px; 
+            border-radius: 6px; font-size: 12px; margin-top: 10px; border-left: 4px solid #ffc107;
+        }
+    </style>
+</head>
+<body>
+
+<!-- === LOGIN SCREEN === -->
+<div id="login-screen">
+    <div class="login-card">
+        <div class="login-logo">⚾ SGD <span>BEISBOL</span></div>
+        <p class="login-subtitle">Sistema de Gestión Deportiva</p>
+        <div id="login-form" class="login-form">
+            <input type="email" id="login-email" placeholder="Correo electrónico">
+            <input type="password" id="login-pass" placeholder="Contraseña">
+            <button class="btn btn-primary" onclick="login()" id="login-btn">Iniciar Sesión</button>
+            <div id="login-error" class="error-msg hidden"></div>
+            <div class="login-links">¿No tienes cuenta? <a onclick="showRegister()">Regístrate aquí</a></div>
+        </div>
+        <div id="register-form" class="login-form hidden">
+            <input type="text" id="reg-name" placeholder="Nombre completo">
+            <input type="email" id="reg-email" placeholder="Correo electrónico">
+            <input type="password" id="reg-pass" placeholder="Contraseña">
+            <button class="btn btn-success" onclick="register()" id="register-btn">Crear Cuenta</button>
+            <div class="login-links">¿Ya tienes cuenta? <a onclick="showLogin()">Inicia sesión</a></div>
+        </div>
+    </div>
+</div>
+
+<!-- === APP MAIN === -->
+<div class="app-container" id="app-container">
+    <div class="sidebar">
+        <div class="brand">
+            <span>⚾ SGD BEISBOL</span>
+            <div class="user-info">
+                <div id="current-user-name">Usuario</div>
+                <div id="current-user-role"></div>
+            </div>
+        </div>
+        <div class="nav-menu">
+            <button class="nav-btn active" onclick="nav('dashboard')">🏠 Inicio</button>
+            <button class="nav-btn" onclick="nav('teams')">🏟️ Equipos</button>
+            <button class="nav-btn" onclick="nav('players')">👕 Jugadores</button>
+            <button class="nav-btn" onclick="nav('schedule')">📅 Calendario</button>
+            <button class="nav-btn" onclick="nav('games')">🎮 Partidos</button>
+            <button class="nav-btn" id="nav-users" onclick="nav('users')" style="display:none;">👥 Usuarios</button>
+            <button class="nav-btn" onclick="logout()" style="margin-top: auto; background: rgba(204,0,0,0.3);">🚪 Cerrar Sesión</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        
+        <!-- DASHBOARD -->
+        <div id="dashboard" class="view-section">
+            <div class="card" style="text-align: center; padding: 40px;">
+                <h1 style="font-size: 32px; color: var(--primary);">Bienvenido a SGD BEISBOL</h1>
+                <p style="font-size: 16px; color: #666; margin-top: 10px;">Plataforma profesional para gestión de ligas de béisbol.</p>
+                <div style="margin-top: 25px; display: flex; justify-content: center; gap: 15px; font-size: 40px;">
+                    <span>⚾</span><span>🏆</span><span>📊</span>
+                </div>
+                <p style="margin-top: 15px; font-style: italic; color: #888;">Selecciona una opción del menú para comenzar.</p>
+            </div>
+        </div>
+
+        <!-- EQUIPOS -->
+        <div id="teams" class="view-section hidden">
+            <div class="card">
+                <div class="card-header"><h2>Crear Nuevo Equipo</h2></div>
+                <div class="form-grid">
+                    <input type="text" id="team-name" placeholder="Nombre del Equipo">
+                    <input type="text" id="team-city" placeholder="Ciudad">
+                    <button class="btn btn-primary" onclick="addTeam()" id="add-team-btn">Guardar</button>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header"><h2>Listado de Equipos</h2></div>
+                <table id="teams-table">
+                    <thead><tr><th>Ciudad</th><th>Nombre</th><th>Creado por</th><th>Acciones</th></tr></thead>
+                    <tbody><tr><td colspan="4" class="loading">Cargando equipos...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- JUGADORES -->
+        <div id="players" class="view-section hidden">
+            <div class="card">
+                <div class="card-header"><h2>📝 Ficha de Registro</h2></div>
+                <form id="player-form" onsubmit="event.preventDefault(); addPlayer();">
+                    <div class="form-grid">
+                        <input type="text" id="p-name" placeholder="Nombre Completo" required>
+                        <input type="number" id="p-number" placeholder="#" style="width: 70px;" required>
+                        <select id="p-team" required><option value="">Cargando equipos...</option></select>
+                        <select id="p-position">
+                            <option value="Lanzador">Lanzador (P)</option>
+                            <option value="Receptor">Receptor (C)</option>
+                            <option value="1B">1ra Base</option>
+                            <option value="2B">2da Base</option>
+                            <option value="3B">3ra Base</option>
+                            <option value="SS">Shortstop</option>
+                            <option value="LF">Jardín Izq</option>
+                            <option value="CF">Jardín Central</option>
+                            <option value="RF">Jardín Der</option>
+                        </select>
+                        <input type="date" id="p-dob">
+                        <div style="display:flex; gap:5px; align-items:center;">
+                            <select id="p-height-ft" style="width:70px;"><option value="">Pies</option></select>
+                            <select id="p-height-in" style="width:70px;"><option value="">Pulg</option></select>
+                        </div>
+                        <input type="number" id="p-weight-lb" placeholder="Peso (lb)">
+                        <div style="display: flex; gap: 5px;">
+                            <select id="p-bats"><option value="D">Batea: D</option><option value="I">Batea: I</option></select>
+                            <select id="p-throws"><option value="D">Lanza: D</option><option value="I">Lanza: I</option></select>
+                        </div>
+                    </div>
+                    
+                    <div class="health-section">
+                        <h4>🏥 Historial Médico (Opcional)</h4>
+                        <div class="health-grid" id="health-options">
+                            <label class="health-option healthy">
+                                <input type="checkbox" value="Saludable" onchange="toggleHealthOptions(this)"> 
+                                <span>✅ Saludable (Sin condiciones médicas)</span>
+                            </label>
+                            <label class="health-option"><input type="checkbox" value="Asma" onchange="toggleHealthyUncheck()"> Asma</label>
+                            <label class="health-option"><input type="checkbox" value="Alergias" onchange="toggleHealthyUncheck()"> Alergias</label>
+                            <label class="health-option"><input type="checkbox" value="Diabetes" onchange="toggleHealthyUncheck()"> Diabetes</label>
+                            <label class="health-option"><input type="checkbox" value="Hipertensión" onchange="toggleHealthyUncheck()"> Hipertensión</label>
+                            <label class="health-option"><input type="checkbox" value="Problemas Cardíacos" onchange="toggleHealthyUncheck()"> Problemas Cardíacos</label>
+                            <label class="health-option"><input type="checkbox" value="Lesión Rodilla" onchange="toggleHealthyUncheck()"> Lesión de Rodilla</label>
+                            <label class="health-option"><input type="checkbox" value="Lesión Hombro" onchange="toggleHealthyUncheck()"> Lesión de Hombro</label>
+                            <label class="health-option"><input type="checkbox" value="Lesión Codo" onchange="toggleHealthyUncheck()"> Lesión de Codo</label>
+                            <label class="health-option"><input type="checkbox" value="Conmoción Cerebral" onchange="toggleHealthyUncheck()"> Conmoción Cerebral</label>
+                            <label class="health-option"><input type="checkbox" value="Otro" onchange="toggleHealthyUncheck()"> Otro (especificar)</label>
+                        </div>
+                        <input type="text" id="health-other" placeholder="Especificar otra condición..." style="margin-top:10px; display:none;" oninput="saveHealthOther(this.value)">
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success" style="margin-top: 12px; width: 100%;" id="add-player-btn">Guardar Jugador</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h2>Roster</h2><input type="text" id="search-player" placeholder="🔍 Buscar..." onkeyup="renderPlayers()" style="width: 200px;"></div>
+                <table id="players-table">
+                    <thead><tr><th>#</th><th>Nombre</th><th>Equipo</th><th>Pos</th><th>Creado por</th><th>Acciones</th></tr></thead>
+                    <tbody><tr><td colspan="6" class="loading">Cargando jugadores...</td></tr></tbody>
+                </table>
+            </div>
+
+            <div id="player-detail-view" class="hidden">
+                <button class="btn btn-primary btn-sm" onclick="closePlayerDetail()" style="margin-bottom: 10px;">⬅ Volver</button>
+                <div class="card">
+                    <div class="player-profile">
+                        <div class="profile-header">
+                            <div class="player-number" id="pd-number">99</div>
+                            <h1 id="pd-name" style="margin: 0; font-size: 28px; color: white;">Nombre</h1>
+                            <p id="pd-team" style="opacity: 0.9; margin-top: 5px;">Equipo</p>
+                            <div style="margin-top: 15px; font-size: 13px; display: flex; gap: 12px; flex-wrap:wrap;">
+                                <span>📍 <span id="pd-pos"></span></span>
+                                <span>🎂 <span id="pd-age"></span> años</span>
+                                <span>📏 <span id="pd-height"></span></span>
+                                <span>⚖️ <span id="pd-weight"></span></span>
+                            </div>
+                            <div id="pd-health" style="margin-top:10px; font-size:12px; background:rgba(255,255,255,0.2); padding:8px; border-radius:6px;"></div>
+                        </div>
+                        <div class="profile-body">
+                            <h3>Estadísticas de Carrera</h3>
+                            <div class="stats-grid">
+                                <div class="stat-box"><span class="stat-val" id="stat-g">0</span><span class="stat-label">Juegos</span></div>
+                                <div class="stat-box"><span class="stat-val" id="stat-ab">0</span><span class="stat-label">AB</span></div>
+                                <div class="stat-box"><span class="stat-val" id="stat-h">0</span><span class="stat-label">Hits</span></div>
+                                <div class="stat-box"><span class="stat-val" id="stat-r">0</span><span class="stat-label">R</span></div>
+                                <div class="stat-box"><span class="stat-val" id="stat-rbi">0</span><span class="stat-label">RBI</span></div>
+                                <div class="stat-box"><span class="stat-val" id="stat-avg">.000</span><span class="stat-label">Avg</span></div>
+                            </div>
+                            <button class="btn btn-danger btn-sm" onclick="deletePlayerCurrent()" style="margin-top: 20px;" id="delete-player-detail-btn">Eliminar Jugador</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CALENDARIO -->
+        <div id="schedule" class="view-section hidden">
+            <div class="card">
+                <div class="card-header"><h2>Agendar Juego</h2></div>
+                <div class="form-grid">
+                    <select id="g-home"><option value="">Cargando...</option></select>
+                    <select id="g-away"><option value="">Cargando...</option></select>
+                    <input type="date" id="g-date">
+                    <input type="time" id="g-time">
+                    <button class="btn btn-primary" onclick="addGame()" id="add-game-btn">Agendar</button>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header"><h2>Calendario</h2></div>
+                <table id="schedule-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th><th>Hora</th><th>Local</th><th>Visitante</th>
+                            <th>Estado</th><th>Creado por</th><th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody><tr><td colspan="7" class="loading">Cargando calendario...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PARTIDOS -->
+        <div id="games" class="view-section hidden">
+            <div id="game-list-container">
+                <div class="games-header">
+                    <h1 class="games-title">Partidos</h1>
+                    <div class="filter-tabs">
+                        <button class="filter-tab active" onclick="filterGames('all')">Todos</button>
+                        <button class="filter-tab" onclick="filterGames('scheduled')">Programados</button>
+                        <button class="filter-tab" onclick="filterGames('live')">En Vivo</button>
+                        <button class="filter-tab" onclick="filterGames('finished')">Finalizados</button>
+                    </div>
+                </div>
+                <div class="games-grid" id="games-grid"><div class="loading" style="grid-column:1/-1">Cargando partidos...</div></div>
+                <div id="empty-state" class="empty-state hidden" style="text-align: center; padding: 40px; color: #666;">
+                    <div style="font-size: 50px; margin-bottom: 10px;">📅</div>
+                    <p>No hay partidos registrados</p>
+                </div>
+            </div>
+
+            <div id="scoreboard-view" class="hidden">
+                <button class="btn btn-outline btn-sm" onclick="closeScoreboard()" style="margin-bottom: 15px;">⬅ Volver</button>
+                <div class="scoreboard-container">
+                    <div class="scoreboard-header">
+                        <div class="scoreboard-title">
+                            <h1 id="sb-match-title">Equipo A vs Equipo B</h1>
+                            <p id="sb-match-date">Fecha</p>
+                        </div>
+                        <div class="game-state-panel">
+                            <div class="inning-indicator">
+                                <div class="inning-number" id="inning-num-display">1</div>
+                                <div class="inning-half" id="inning-half-display"><span class="top">ALTA</span></div>
+                            </div>
+                            <div class="bases-diamond">
+                                <div class="base base-1" id="base-1"></div>
+                                <div class="base base-2" id="base-2"></div>
+                                <div class="base base-3" id="base-3"></div>
+                                <div class="base home"></div>
+                            </div>
+                            <div class="outs-counter">
+                                <div class="outs-label">Outs</div>
+                                <div class="outs-dots"><div class="out-dot" id="out-1"></div><div class="out-dot" id="out-2"></div><div class="out-dot" id="out-3"></div></div>
+                            </div>
+                        </div>
+                        <span id="sb-status-badge" class="match-status status-in_progress">EN JUEGO</span>
+                    </div>
+
+                    <div class="scoreboard-controls">
+                        <div class="inning-navigation">
+                            <button class="nav-btn-circle" onclick="prevInning()" id="btn-prev-inning">◀</button>
+                            <div style="text-align: center; min-width: 60px;">
+                                <div style="font-weight: bold; color: var(--primary);" id="nav-inning-num">1</div>
+                                <div style="font-size: 9px; color: #666;">INNING</div>
+                            </div>
+                            <button class="nav-btn-circle" onclick="nextInning()" id="btn-next-inning">▶</button>
+                        </div>
+                        <div id="extra-inning-panel" class="extra-inning-panel hidden">
+                            <span>⚠️</span><span>Empate: + Inning</span>
+                            <button class="btn btn-gold btn-sm" onclick="addExtraInning()">Agregar</button>
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="finishGame()">Finalizar</button>
+                    </div>
+
+                    <div class="line-score-wrapper">
+                        <table class="line-score-table">
+                            <thead><tr><th>Equipo</th><th id="th-innings-placeholder">1</th><th class="rhe-header">R</th><th class="rhe-header">H</th><th class="rhe-header">E</th></tr></thead>
+                            <tbody id="line-score-body"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="stats-section">
+                        <h3>📊 Anotación por Jugador</h3>
+                        <div class="batting-event-panel">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                <label style="font-weight: bold;">Registrar Jugada</label>
+                                <select id="sb-player-select" style="width: 200px; padding: 6px;"></select>
+                            </div>
+                            <div id="sb-players-msg" class="no-players-msg hidden"></div>
+                            <div class="event-grid">
+                                <div>
+                                    <label style="font-size: 10px; color: #666;">HITS</label>
+                                    <div class="event-actions">
+                                        <button class="event-btn hit" onclick="selectEvent('1B')">1B</button>
+                                        <button class="event-btn hit" onclick="selectEvent('2B')">2B</button>
+                                        <button class="event-btn hit" onclick="selectEvent('3B')">3B</button>
+                                        <button class="event-btn special" onclick="selectEvent('HR')">HR</button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label style="font-size: 10px; color: #666;">OUTS/BASES</label>
+                                    <div class="event-actions">
+                                        <button class="event-btn out" onclick="selectEvent('OUT')">OUT</button>
+                                        <button class="event-btn" onclick="selectEvent('BB')">BB</button>
+                                        <button class="event-btn" onclick="selectEvent('K')">K</button>
+                                        <button class="event-btn" onclick="selectEvent('E')">E</button>
+                                    </div>
+                                </div>
+                                <button class="btn btn-success" style="height: 65px;" onclick="executePlay()" id="execute-play-btn">EJECUTAR</button>
+                            </div>
+                            <div id="last-play-log" class="last-play-log hidden"><span id="log-text">...</span><span id="log-runs" style="font-weight: bold;"></span></div>
+                        </div>
+                        <table class="stats-table">
+                            <thead><tr><th>Jugador</th><th>AB</th><th>H</th><th>R</th><th>RBI</th><th>BB</th><th>K</th><th>AVG</th></tr></thead>
+                            <tbody id="sb-stats-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- === MENU: USUARIOS (SOLO ADMIN) === -->
+        <div id="users" class="view-section hidden">
+            <div class="card">
+                <div class="card-header">
+                    <h2>👥 Gestión de Usuarios</h2>
+                    <span class="admin-badge" id="admin-only-badge" style="display:none;">ADMIN</span>
+                </div>
+                <div id="users-list"><div class="loading">Cargando usuarios...</div></div>
+            </div>
+            <div class="card hidden" id="edit-user-form">
+                <div class="card-header"><h2>Editar Usuario</h2><button class="btn btn-outline btn-sm" onclick="cancelEditUser()">Cancelar</button></div>
+                <input type="hidden" id="edit-user-id">
+                <div class="form-grid">
+                    <input type="text" id="edit-user-name" placeholder="Nombre completo">
+                    <input type="email" id="edit-user-email" placeholder="Correo electrónico">
+                    <input type="password" id="edit-user-pass" placeholder="Nueva contraseña (dejar vacío para mantener)">
+                    <select id="edit-user-role">
+                        <option value="user">Usuario Normal</option>
+                        <option value="admin">Administrador</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" style="margin-top:15px;" onclick="saveUserEdit()">Guardar Cambios</button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // === CONFIGURACIÓN SUPABASE ===
+    const SUPABASE_URL = 'https://qirfluwwgfrwcjhwrhfe.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_nmeduLGwg_cMJS8LcFJxww_QDNOtE7n';
+    
+    // Inicializar cliente Supabase
+    const { createClient } = supabase;
+    const _supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Variables globales
+    let currentUser = null;
+    let currentProfile = null;
+    let healthOtherValue = '';
+    let currentDetailId = null;
+    let activeGameId = null;
+    let currentInningIndex = 0;
+    let selectedEvent = null;
+    let currentFilter = 'all';
+
+    // === UTILIDADES ===
+    function showError(msg) {
+        const el = document.getElementById('login-error');
+        if (el) {
+            el.innerText = msg;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 5000);
+        }
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return '-';
+        const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+        return new Date(dateStr).toLocaleDateString('es-ES', options);
+    }
+
+    function isAdmin() {
+        return currentProfile?.role === 'admin';
+    }
+
+    function canEdit(createdBy) {
+        return isAdmin() || createdBy === currentUser?.id;
+    }
+
+    // === PERMISOS CALENDARIO ===
+    function canViewCalendar() { return true; }
+    function canAddCalendar() { return true; }
+    function canDeleteCalendar() { return isAdmin(); }
+    function canEditCalendar() { return isAdmin(); }
+
+    // === AUTENTICACIÓN ===
+    async function initAuth() {
+        try {
+            const { data: { session } } = await _supabase.auth.getSession();
+            
+            if (session?.user) {
+                const { data: profile, error } = await _supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', session.user.id)
+                    .single();
+                
+                if (error) throw error;
+                
+                if (!profile.enabled) {
+                    showError('❌ Tu cuenta ha sido INHABILITADA');
+                    await _supabase.auth.signOut();
+                    return;
+                }
+                
+                currentUser = session.user;
+                currentProfile = profile;
+                showApp();
+            }
+        } catch (error) {
+            console.error('Error initAuth:', error);
+        }
+    }
+
+    function showLogin() { 
+        document.getElementById('login-form').classList.remove('hidden'); 
+        document.getElementById('register-form').classList.add('hidden'); 
+        document.getElementById('login-error')?.classList.add('hidden'); 
+    }
+    
+    function showRegister() { 
+        document.getElementById('login-form').classList.add('hidden'); 
+        document.getElementById('register-form').classList.remove('hidden'); 
+        document.getElementById('login-error')?.classList.add('hidden'); 
+    }
+
+    async function login() {
+        const btn = document.getElementById('login-btn');
+        if (btn) btn.disabled = true;
+        document.getElementById('login-error')?.classList.add('hidden');
+        
+        const email = document.getElementById('login-email')?.value.trim();
+        const password = document.getElementById('login-pass')?.value;
+        
+        if (!email || !password) {
+            showError('Completa correo y contraseña');
+            if (btn) btn.disabled = false;
+            return;
+        }
+        
+        try {
+            const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            
+            const { data: profile, error: profileError } = await _supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', data.user.id)
+                .single();
+            
+            if (profileError) throw profileError;
+            if (!profile.enabled) {
+                await _supabase.auth.signOut();
+                showError('❌ Esta cuenta ha sido INHABILITADA');
+                return;
+            }
+            
+            currentUser = data.user;
+            currentProfile = profile;
+            showApp();
+            
+        } catch (error) {
+            console.error('Error login:', error);
+            showError(error.message || 'Error al iniciar sesión');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    async function register() {
+        const btn = document.getElementById('register-btn');
+        if (btn) btn.disabled = true;
+        
+        const name = document.getElementById('reg-name')?.value.trim();
+        const email = document.getElementById('reg-email')?.value.trim();
+        const password = document.getElementById('reg-pass')?.value;
+        
+        if (!name || !email || !password) {
+            alert('Completa todos los campos');
+            if (btn) btn.disabled = false;
+            return;
+        }
+        
+        if (password.length < 6) {
+            alert('La contraseña debe tener al menos 6 caracteres');
+            if (btn) btn.disabled = false;
+            return;
+        }
+        
+        try {
+            const { data, error } = await _supabase.auth.signUp({
+                email,
+                password,
+                options: { data: { full_name: name, role: 'user' } }
+            });
+            
+            if (error) throw error;
+            alert('✅ Registro exitoso. Revisa tu correo para confirmar.');
+            showLogin();
+            
+        } catch (error) {
+            console.error('Error registro:', error);
+            alert(error.message || 'Error al registrar');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    async function logout() {
+        await _supabase.auth.signOut();
+        currentUser = null;
+        currentProfile = null;
+        document.getElementById('app-container')?.classList.remove('active');
+        document.getElementById('login-screen').style.display = 'flex';
+        if (document.getElementById('login-email')) document.getElementById('login-email').value = '';
+        if (document.getElementById('login-pass')) document.getElementById('login-pass').value = '';
+    }
+
+    function showApp() {
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app-container')?.classList.add('active');
+        
+        const nameEl = document.getElementById('current-user-name');
+        const roleEl = document.getElementById('current-user-role');
+        const usersNav = document.getElementById('nav-users');
+        const adminBadge = document.getElementById('admin-only-badge');
+        
+        if (nameEl) nameEl.innerText = currentProfile?.full_name?.split(' ')[0] || 'Usuario';
+        if (roleEl) roleEl.innerHTML = currentProfile?.role === 'admin' ? '<span class="admin-badge">ADMIN</span>' : 'Usuario';
+        if (usersNav) usersNav.style.display = currentProfile?.role === 'admin' ? 'flex' : 'none';
+        if (adminBadge) adminBadge.style.display = currentProfile?.role === 'admin' ? 'inline-block' : 'none';
+        
+        nav('dashboard');
+    }
+
+    // === NAVEGACIÓN ===
+    function nav(section) {
+        document.querySelectorAll('.view-section')?.forEach(el => el.classList.add('hidden'));
+        const target = document.getElementById(section);
+        if (target) target.classList.remove('hidden');
+        
+        document.querySelectorAll('.nav-btn')?.forEach(el => el.classList.remove('active'));
+        if (event?.currentTarget) event.currentTarget.classList.add('active');
+        
+        // Cargar datos según sección
+        if (section === 'teams') renderTeams();
+        if (section === 'players') { renderPlayers(); updateSelects(); initHeightWeight(); }
+        if (section === 'schedule') { renderSchedule(); updateSelects(); }
+        if (section === 'games') renderGames();
+        if (section === 'users' && isAdmin()) renderUsers();
+    }
+
+    // === ALTURA Y PESO ===
+    function initHeightWeight() {
+        const ft = document.getElementById('p-height-ft');
+        const inch = document.getElementById('p-height-in');
+        if (!ft || !inch) return;
+        
+        ft.innerHTML = '<option value="">Pies</option>';
+        for(let i=4; i<=7; i++) ft.innerHTML += `<option value="${i}">${i}'</option>`;
+        
+        inch.innerHTML = '<option value="">Pulg</option>';
+        for(let i=0; i<=11; i++) inch.innerHTML += `<option value="${i}">${i}"</option>`;
+        
+        document.querySelectorAll('.health-option input[value="Otro"]')?.forEach(cb => {
+            cb.onchange = function() {
+                const other = document.getElementById('health-other');
+                if (other) other.style.display = this.checked ? 'block' : 'none';
+            };
+        });
+    }
+
+    function saveHealthOther(val) { healthOtherValue = val; }
+    
+    function toggleHealthOptions(checkbox) {
+        if (checkbox.checked) {
+            document.querySelectorAll('.health-option input[type="checkbox"]')?.forEach(cb => { 
+                if (cb !== checkbox) cb.checked = false; 
+            });
+            const other = document.getElementById('health-other');
+            if (other) other.style.display = 'none';
+        }
+    }
+    
+    function toggleHealthyUncheck() {
+        const healthy = document.querySelector('.health-option.healthy input');
+        if (healthy) healthy.checked = false;
+    }
+
+    // === EQUIPOS ===
+    async function addTeam() {
+        const name = document.getElementById('team-name')?.value.trim();
+        const city = document.getElementById('team-city')?.value.trim();
+        
+        if (!name) { alert('Nombre requerido'); return; }
+        
+        try {
+            const { error } = await _supabase.from('teams').insert({
+                name, city, created_by: currentUser?.id
+            });
+            if (error) throw error;
+            
+            if (document.getElementById('team-name')) document.getElementById('team-name').value = '';
+            if (document.getElementById('team-city')) document.getElementById('team-city').value = '';
+            await renderTeams();
+            
+        } catch (error) {
+            console.error('Error creando equipo:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function renderTeams() {
+        const tbody = document.querySelector('#teams-table tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '<tr><td colspan="4" class="loading">Cargando...</td></tr>';
+        
+        try {
+            let query = _supabase.from('teams').select('*, profiles(full_name)');
+            if (!isAdmin()) query = query.eq('created_by', currentUser?.id);
+            
+            const { data: teams, error } = await query.order('created_at', { ascending: false });
+            if (error) throw error;
+            
+            tbody.innerHTML = '';
+            if (!teams?.length) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#666">No hay equipos</td></tr>';
+                return;
+            }
+            
+            teams.forEach(team => {
+                const can = canEdit(team.created_by);
+                const creator = team.profiles?.full_name?.split(' ')[0] || 'Desconocido';
+                tbody.innerHTML += `<tr>
+                    <td>${team.city}</td><td>${team.name}</td>
+                    <td class="created-by">${creator}</td>
+                    <td>${can ? `<button class="btn btn-danger btn-sm" onclick="deleteTeam('${team.id}')">Eliminar</button>` : ''}</td>
+                </tr>`;
+            });
+            
+        } catch (error) {
+            console.error('Error cargando equipos:', error);
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#dc2626">Error al cargar</td></tr>';
+        }
+    }
+
+    async function deleteTeam(id) {
+        if (!confirm('¿Eliminar equipo?')) return;
+        try {
+            const { error } = await _supabase.from('teams').delete().eq('id', id);
+            if (error) throw error;
+            await renderTeams();
+        } catch (error) {
+            console.error('Error eliminando equipo:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    // === JUGADORES ===
+    async function updateSelects() {
+        const ids = ['p-team', 'g-home', 'g-away'];
+        for (const id of ids) {
+            const el = document.getElementById(id);
+            if (!el) continue;
+            el.innerHTML = '<option value="">Cargando...</option>';
+            
+            try {
+                const { data: teams, error } = await _supabase
+                    .from('teams').select('id, name, city').order('name');
+                if (error) throw error;
+                
+                el.innerHTML = '<option value="">Seleccionar...</option>';
+                teams?.forEach(t => {
+                    el.innerHTML += `<option value="${t.id}">${t.city} ${t.name}</option>`;
+                });
+            } catch (error) {
+                console.error('Error cargando equipos:', error);
+                el.innerHTML = '<option value="">Error</option>';
+            }
+        }
+    }
+
+    async function addPlayer() {
+        const healthConditions = [];
+        document.querySelectorAll('.health-option input[type="checkbox"]:checked')?.forEach(cb => {
+            if (cb.value === 'Otro' && healthOtherValue) healthConditions.push('Otro: ' + healthOtherValue);
+            else if (cb.value !== 'Otro') healthConditions.push(cb.value);
+        });
+        
+        const player = {
+            name: document.getElementById('p-name')?.value.trim(),
+            number: parseInt(document.getElementById('p-number')?.value),
+            team_id: document.getElementById('p-team')?.value,
+            position: document.getElementById('p-position')?.value,
+            date_of_birth: document.getElementById('p-dob')?.value || null,
+            height_feet: document.getElementById('p-height-ft')?.value ? parseInt(document.getElementById('p-height-ft').value) : null,
+            height_inches: document.getElementById('p-height-in')?.value ? parseInt(document.getElementById('p-height-in').value) : null,
+            weight_lbs: document.getElementById('p-weight-lb')?.value ? parseInt(document.getElementById('p-weight-lb').value) : null,
+            bats: document.getElementById('p-bats')?.value,
+            throws: document.getElementById('p-throws')?.value,
+            health_conditions: healthConditions,
+            created_by: currentUser?.id
+        };
+        
+        if (!player.name || !player.team_id) { alert('Nombre y equipo son requeridos'); return; }
+        
+        try {
+            const { data, error: playerError } = await _supabase.from('players').insert(player).select().single();
+            if (playerError) throw playerError;
+            
+            await _supabase.from('player_stats').insert({
+                player_id: data.id, games_played: 0, at_bats: 0, hits: 0, runs: 0, rbi: 0, walks: 0, strikeouts: 0
+            });
+            
+            if (document.getElementById('player-form')) document.getElementById('player-form').reset();
+            healthOtherValue = '';
+            const other = document.getElementById('health-other');
+            if (other) other.style.display = 'none';
+            
+            await renderPlayers();
+            alert('✅ Jugador registrado');
+            
+        } catch (error) {
+            console.error('Error creando jugador:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function renderPlayers() {
+        const filter = document.getElementById('search-player')?.value.toLowerCase() || '';
+        const tbody = document.querySelector('#players-table tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '<tr><td colspan="6" class="loading">Cargando...</td></tr>';
+        
+        try {
+            let query = _supabase.from('players').select('*, teams(name), profiles(full_name)');
+            if (!isAdmin()) query = query.eq('created_by', currentUser?.id);
+            
+            const { data: players, error } = await query.order('name');
+            if (error) throw error;
+            
+            tbody.innerHTML = '';
+            const filtered = players?.filter(p => p.name.toLowerCase().includes(filter)) || [];
+            
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#666">No hay jugadores</td></tr>';
+                return;
+            }
+            
+            filtered.forEach(p => {
+                const can = canEdit(p.created_by);
+                const creator = p.profiles?.full_name?.split(' ')[0] || 'Desconocido';
+                tbody.innerHTML += `<tr onclick="openPlayerDetail('${p.id}')" style="cursor:pointer">
+                    <td>${p.number}</td><td><strong>${p.name}</strong></td>
+                    <td>${p.teams?.name || '-'}</td><td>${p.position}</td>
+                    <td class="created-by">${creator}</td>
+                    <td>${can ? `<button class="btn btn-danger btn-sm" style="padding:2px 6px;" onclick="event.stopPropagation(); deletePlayer('${p.id}')">X</button>` : ''}</td>
+                </tr>`;
+            });
+            
+        } catch (error) {
+            console.error('Error cargando jugadores:', error);
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#dc2626">Error al cargar</td></tr>';
+        }
+    }
+
+    async function deletePlayer(id) {
+        if (!confirm('¿Eliminar jugador?')) return;
+        try {
+            const { error } = await _supabase.from('players').delete().eq('id', id);
+            if (error) throw error;
+            await renderPlayers();
+        } catch (error) {
+            console.error('Error eliminando jugador:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function openPlayerDetail(id) {
+        currentDetailId = id;
+        try {
+            const { data: player, error } = await _supabase
+                .from('players').select('*, teams(name), player_stats(*)').eq('id', id).single();
+            if (error) throw error;
+            
+            const team = player.teams;
+            const stats = player.player_stats || {};
+            let age = player.date_of_birth ? Math.floor((Date.now() - new Date(player.date_of_birth)) / (1000*60*60*24*365.25)) : '-';
+            let height = (player.height_feet && player.height_inches) ? `${player.height_feet}' ${player.height_inches}"` : (player.height_feet ? `${player.height_feet}'` : '-');
+            let weight = player.weight_lbs ? `${player.weight_lbs} lb` : '-';
+            
+            // Actualizar UI
+            const els = {
+                'pd-number': player.number, 'pd-name': player.name, 'pd-team': team?.name || '',
+                'pd-pos': player.position, 'pd-age': age, 'pd-height': height, 'pd-weight': weight
+            };
+            Object.entries(els).forEach(([id, val]) => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = val;
+            });
+            
+            const healthEl = document.getElementById('pd-health');
+            if (healthEl) {
+                if (player.health_conditions?.length) {
+                    healthEl.innerHTML = '🏥 <strong>Condiciones:</strong> ' + player.health_conditions.join(', ');
+                    healthEl.style.display = 'block';
+                } else healthEl.style.display = 'none';
+            }
+            
+            const statEls = { 'stat-g': stats.games_played, 'stat-ab': stats.at_bats, 'stat-h': stats.hits, 'stat-r': stats.runs, 'stat-rbi': stats.rbi };
+            Object.entries(statEls).forEach(([id, val]) => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = val ?? 0;
+            });
+            
+            const avgEl = document.getElementById('stat-avg');
+            if (avgEl) avgEl.innerText = stats.at_bats > 0 ? (stats.hits / stats.at_bats).toFixed(3) : '.000';
+            
+            const delBtn = document.querySelector('#player-detail-view .btn-danger');
+            if (delBtn) delBtn.style.display = canEdit(player.created_by) ? 'inline-block' : 'none';
+            
+            document.getElementById('players-table')?.classList.add('hidden');
+            document.querySelector('#players .card:first-child')?.classList.add('hidden');
+            document.getElementById('player-detail-view')?.classList.remove('hidden');
+            
+        } catch (error) {
+            console.error('Error cargando detalle:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    function closePlayerDetail() {
+        currentDetailId = null;
+        document.getElementById('player-detail-view')?.classList.add('hidden');
+        document.getElementById('players-table')?.classList.remove('hidden');
+        document.querySelector('#players .card:first-child')?.classList.remove('hidden');
+    }
+
+    async function deletePlayerCurrent() {
+        if (currentDetailId && confirm('¿Eliminar jugador?')) {
+            try {
+                const { error } = await _supabase.from('players').delete().eq('id', currentDetailId);
+                if (error) throw error;
+                closePlayerDetail();
+                await renderPlayers();
+            } catch (error) {
+                console.error('Error eliminando:', error);
+                alert('Error: ' + error.message);
+            }
+        }
+    }
+
+    // === CALENDARIO ===
+    async function addGame() {
+        const home = document.getElementById('g-home')?.value;
+        const away = document.getElementById('g-away')?.value;
+        const date = document.getElementById('g-date')?.value;
+        const time = document.getElementById('g-time')?.value;
+        
+        if (!home || !away || !date) { alert('Completa los datos'); return; }
+        if (home === away) { alert('Equipos diferentes'); return; }
+        
+        let innings = []; for(let i=0; i<9; i++) innings.push({home:0, away:0});
+        
+        try {
+            const { error } = await _supabase.from('games').insert({
+                home_team_id: home, away_team_id: away, game_date: date, game_time: time,
+                status: 'scheduled', innings, team_hits: {home:0, away:0}, team_errors: {home:0, away:0},
+                game_state: {bases: {first:false, second:false, third:false}, outs:0, currentInning:0, half:'top'},
+                created_by: currentUser?.id
+            });
+            if (error) throw error;
+            await renderSchedule();
+            alert('✅ Juego agendado');
+        } catch (error) {
+            console.error('Error agendando juego:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function renderSchedule() {
+        const tbody = document.querySelector('#schedule-table tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '<tr><td colspan="7" class="loading">Cargando...</td></tr>';
+        
+        try {
+            const { data: games, error } = await _supabase
+                .from('games').select('*, home:teams!home_team_id(name), away:teams!away_team_id(name), profiles(full_name)')
+                .order('game_date', { ascending: true });
+            if (error) throw error;
+            
+            tbody.innerHTML = '';
+            if (!games?.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#666">No hay juegos</td></tr>';
+                return;
+            }
+            
+            games.forEach(g => {
+                const editBtn = canEditCalendar() ? `<button class="btn btn-primary btn-sm" onclick="editGame('${g.id}')">Editar</button>` : '';
+                const deleteBtn = canDeleteCalendar() ? `<button class="btn btn-danger btn-sm" onclick="deleteGame('${g.id}')">Eliminar</button>` : '';
+                const creator = g.profiles?.full_name?.split(' ')[0] || 'Desconocido';
+                
+                tbody.innerHTML += `<tr>
+                    <td>${formatDate(g.game_date)}</td><td>${g.game_time}</td>
+                    <td>${g.home?.name || '?'}</td><td>${g.away?.name || '?'}</td>
+                    <td>${g.status}</td><td class="created-by">${creator}</td>
+                    <td>${(editBtn + ' ' + deleteBtn).trim()}</td>
+                </tr>`;
+            });
+            
+        } catch (error) {
+            console.error('Error cargando calendario:', error);
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#dc2626">Error al cargar</td></tr>';
+        }
+    }
+
+    async function editGame(id) {
+        if (!canEditCalendar()) { alert('Solo admin puede editar'); return; }
+        try {
+            const { data: game, error } = await _supabase.from('games').select('*').eq('id', id).single();
+            if (error) throw error;
+            
+            const newDate = prompt('Nueva fecha (YYYY-MM-DD):', game.game_date);
+            const newTime = prompt('Nueva hora (HH:MM):', game.game_time);
+            if (newDate && newTime) {
+                const { error: updateError } = await _supabase.from('games').update({ game_date: newDate, game_time: newTime }).eq('id', id);
+                if (updateError) throw updateError;
+                await renderSchedule();
+                alert('✅ Juego actualizado');
+            }
+        } catch (error) {
+            console.error('Error editando juego:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function deleteGame(id) {
+        if (!canDeleteCalendar()) { alert('Solo admin puede eliminar'); return; }
+        if (!confirm('¿Eliminar este juego?')) return;
+        try {
+            const { error } = await _supabase.from('games').delete().eq('id', id);
+            if (error) throw error;
+            await renderSchedule();
+        } catch (error) {
+            console.error('Error eliminando juego:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    // === PARTIDOS ===
+    async function filterGames(filter) {
+        currentFilter = filter;
+        document.querySelectorAll('.filter-tab')?.forEach(tab => tab.classList.remove('active'));
+        if (event?.target) event.target.classList.add('active');
+        await renderGames();
+    }
+
+    async function renderGames() {
+        const grid = document.getElementById('games-grid');
+        const empty = document.getElementById('empty-state');
+        if (!grid) return;
+        
+        grid.innerHTML = '<div class="loading" style="grid-column:1/-1">Cargando...</div>';
+        
+        try {
+            let query = _supabase.from('games').select('*, home:teams!home_team_id(name,city), away:teams!away_team_id(name,city)');
+            
+            if (currentFilter === 'scheduled') query = query.eq('status', 'scheduled');
+            else if (currentFilter === 'live') query = query.eq('status', 'in_progress');
+            else if (currentFilter === 'finished') query = query.eq('status', 'finished');
+            
+            const { data: games, error } = await query.order('game_date', { ascending: false });
+            if (error) throw error;
+            
+            grid.innerHTML = '';
+            if (!games?.length) {
+                empty?.classList.remove('hidden');
+                return;
+            }
+            empty?.classList.add('hidden');
+            
+            games.forEach(game => {
+                const home = game.home, away = game.away;
+                const innings = game.innings || [];
+                const tH = innings.reduce((s,i) => s + (i?.home || 0), 0);
+                const tA = innings.reduce((s,i) => s + (i?.away || 0), 0);
+                
+                const statusClass = {scheduled:'status-scheduled', in_progress:'status-in_progress', finished:'status-finished'}[game.status] || 'status-scheduled';
+                const statusText = {scheduled:'Programado', in_progress:'EN VIVO', finished:'Finalizado'}[game.status] || 'Programado';
+                
+                const card = document.createElement('div');
+                card.className = 'match-card' + (game.status === 'in_progress' ? ' live' : '');
+                card.innerHTML = `
+                    <div class="match-header">
+                        <div>📅 ${formatDate(game.game_date)} ${game.game_time}</div>
+                        <span class="match-status ${statusClass}">${statusText}</span>
+                    </div>
+                    <div class="match-teams">
+                        <div class="team-row">
+                            <div class="team-info">
+                                <div class="team-badge">${away?.name?.charAt(0) || 'A'}</div>
+                                <div class="team-details"><h3>${away?.name || 'Visitante'}</h3><span>${away?.city || ''}</span></div>
+                            </div>
+                            <div class="team-score ${game.status==='finished' && tA>tH ? 'winner' : ''}">${tA}</div>
+                        </div>
+                        <div class="vs-divider">VS</div>
+                        <div class="team-row">
+                            <div class="team-info">
+                                <div class="team-badge" style="background:linear-gradient(135deg,#cc0000,#990000);">${home?.name?.charAt(0) || 'L'}</div>
+                                <div class="team-details"><h3>${home?.name || 'Local'}</h3><span>${home?.city || ''}</span></div>
+                            </div>
+                            <div class="team-score ${game.status==='finished' && tH>tA ? 'winner' : ''}">${tH}</div>
+                        </div>
+                    </div>
+                    <div class="match-footer">
+                        <div style="font-size:11px;color:#666;">${innings.length} innings</div>
+                        <div class="match-actions">
+                            ${game.status !== 'finished' 
+                                ? `<button class="btn btn-primary btn-sm" onclick="openScoreboard('${game.id}')">${game.status==='scheduled'?'🎮 Iniciar':'📊 Anotar'}</button>` 
+                                : `<button class="btn btn-gold btn-sm" onclick="openScoreboard('${game.id}')">📈 Stats</button>`
+                            }
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            
+        } catch (error) {
+            console.error('Error cargando partidos:', error);
+            grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#dc2626">Error al cargar</div>';
+        }
+    }
+
+    async function openScoreboard(id) {
+        activeGameId = id;
+        try {
+            const { data: game, error } = await _supabase.from('games').select('*').eq('id', id).single();
+            if (error) throw error;
+            
+            if (game.status === 'scheduled') {
+                await _supabase.from('games').update({ status: 'in_progress' }).eq('id', id);
+                game.status = 'in_progress';
+            }
+            
+            document.getElementById('game-list-container')?.classList.add('hidden');
+            document.getElementById('scoreboard-view')?.classList.remove('hidden');
+            
+            const home = await _supabase.from('teams').select('name').eq('id', game.home_team_id).single();
+            const away = await _supabase.from('teams').select('name').eq('id', game.away_team_id).single();
+            
+            const titleEl = document.getElementById('sb-match-title');
+            const dateEl = document.getElementById('sb-match-date');
+            const statusEl = document.getElementById('sb-status-badge');
+            
+            if (titleEl) titleEl.innerText = `${away?.data?.name || ''} @ ${home?.data?.name || ''}`;
+            if (dateEl) dateEl.innerText = `${formatDate(game.game_date)} ${game.game_time}`;
+            if (statusEl) statusEl.innerText = game.status === 'finished' ? 'FINALIZADO' : 'EN JUEGO';
+            
+            currentInningIndex = game.game_state?.currentInning || 0;
+            renderScoreboard(game);
+            await renderPlayerStatsSelect(game);
+            await renderBoxScore(game);
+            updateGameStateUI(game);
+            
+        } catch (error) {
+            console.error('Error abriendo scoreboard:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    function closeScoreboard() {
+        document.getElementById('scoreboard-view')?.classList.add('hidden');
+        document.getElementById('game-list-container')?.classList.remove('hidden');
+        activeGameId = null;
+        renderGames();
+    }
+
+    function renderScoreboard(game) {
+        if (!game) return;
+        const innings = game.innings || [];
+        const totalInnings = innings.length;
+        
+        const numEl = document.getElementById('inning-num-display');
+        const navEl = document.getElementById('nav-inning-num');
+        const prevBtn = document.getElementById('btn-prev-inning');
+        const nextBtn = document.getElementById('btn-next-inning');
+        
+        if (numEl) numEl.innerText = currentInningIndex + 1;
+        if (navEl) navEl.innerText = currentInningIndex + 1;
+        if (prevBtn) prevBtn.disabled = currentInningIndex === 0;
+        if (nextBtn) nextBtn.disabled = currentInningIndex >= totalInnings - 1;
+        
+        const tH = innings.reduce((s,i) => s + (i?.home || 0), 0);
+        const tA = innings.reduce((s,i) => s + (i?.away || 0), 0);
+        
+        const extraPanel = document.getElementById('extra-inning-panel');
+        if (extraPanel) {
+            if (game.status !== 'finished' && totalInnings >= 9 && tH === tA) {
+                extraPanel.classList.remove('hidden');
+            } else extraPanel.classList.add('hidden');
+        }
+        
+        // Renderizar encabezado de innings
+        const thead = document.querySelector('.line-score-table thead tr');
+        if (thead) {
+            while (thead.children.length > 5) thead.removeChild(thead.children[1]);
+            const rhe = Array.from(thead.querySelectorAll('.rhe-header'));
+            innings.forEach((_, i) => {
+                const th = document.createElement('th');
+                th.innerText = i + 1;
+                if (i > 8) { th.style.background = '#ffebee'; th.style.color = '#cc0000'; }
+                thead.insertBefore(th, rhe[0]);
+            });
+        }
+        
+        // Renderizar filas
+        const tbody = document.getElementById('line-score-body');
+        if (tbody) {
+            tbody.innerHTML = '';
+            tbody.appendChild(createLSRow(awayTeamData, 'away', innings, tA, game.team_hits?.away || 0, game.team_errors?.away || 0));
+            tbody.appendChild(createLSRow(homeTeamData, 'home', innings, tH, game.team_hits?.home || 0, game.team_errors?.home || 0));
+        }
+    }
+
+    // Variables temporales para equipos en scoreboard
+    let homeTeamData = null, awayTeamData = null;
+
+    function createLSRow(team, type, innings, runs, hits, errors) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><div class="team-name-cell"><div class="team-logo-mini ${type}">${team?.name?.charAt(0) || '?'}</div><div><div>${team?.name || 'Equipo'}</div><div style="font-size:10px;color:#666;">${type==='home'?'Local':'Visitante'}</div></div></div></td>`;
+        
+        innings.forEach((inning, i) => {
+            const val = inning?.[type] || 0;
+            tr.innerHTML += `<td><input type="number" min="0" class="inning-input${val > 0 ? ' has-runs' : ''}" value="${val > 0 ? val : ''}" placeholder="-" onfocus="this.select()" onchange="updateInning('${activeGameId}', ${i}, '${type}', this.value)"></td>`;
+        });
+        
+        tr.innerHTML += `<td class="rhe-cell${type==='home'?' home':''}">${runs}</td><td class="rhe-cell${type==='home'?' home':''}">${hits}</td><td class="rhe-cell${type==='home'?' home':''}">${errors}</td>`;
+        return tr;
+    }
+
+    async function updateInning(gameId, idx, team, val) {
+        try {
+            const { data: game, error: getError } = await _supabase.from('games').select('innings').eq('id', gameId).single();
+            if (getError) throw getError;
+            
+            const innings = game.innings || [];
+            if (!innings[idx]) innings[idx] = { home: 0, away: 0 };
+            innings[idx][team] = parseInt(val) || 0;
+            
+            const { error: updateError } = await _supabase.from('games').update({ innings }).eq('id', gameId);
+            if (updateError) throw updateError;
+            
+            const { data: updated } = await _supabase.from('games').select('*').eq('id', gameId).single();
+            if (updated) renderScoreboard(updated);
+            
+        } catch (error) {
+            console.error('Error actualizando inning:', error);
+        }
+    }
+
+    function prevInning() { 
+        if (currentInningIndex > 0) { 
+            currentInningIndex--; 
+            const game = window.currentGame;
+            if (game) renderScoreboard(game); 
+            updateGameStateUI(game);
+        } 
+    }
+    
+    function nextInning() { 
+        const game = window.currentGame;
+        if (game && currentInningIndex < (game.innings?.length - 1)) { 
+            currentInningIndex++; 
+            renderScoreboard(game); 
+            updateGameStateUI(game); 
+        } 
+    }
+    
+    async function addExtraInning() { 
+        if (!activeGameId) return;
+        try {
+            const { data: game, error: getError } = await _supabase.from('games').select('innings').eq('id', activeGameId).single();
+            if (getError) throw getError;
+            
+            const innings = game.innings || [];
+            innings.push({ home: 0, away: 0 });
+            
+            const { error: updateError } = await _supabase.from('games').update({ innings }).eq('id', activeGameId);
+            if (updateError) throw updateError;
+            
+            currentInningIndex = innings.length - 1;
+            const { data: updated } = await _supabase.from('games').select('*').eq('id', activeGameId).single();
+            if (updated) {
+                window.currentGame = updated;
+                renderScoreboard(updated);
+            }
+        } catch (error) {
+            console.error('Error agregando inning:', error);
+        }
+    }
+
+    async function finishGame() {
+        if (!confirm('¿Finalizar juego?')) return;
+        if (!activeGameId) return;
+        
+        try {
+            await _supabase.from('games').update({ status: 'finished' }).eq('id', activeGameId);
+            
+            // Actualizar estadísticas de jugadores
+            const { data: gameStats } = await _supabase.from('game_player_stats').select('player_id, at_bats, hits, runs, rbi, walks, strikeouts').eq('game_id', activeGameId);
+            
+            for (const gs of (gameStats || [])) {
+                const { data: current } = await _supabase.from('player_stats').select('*').eq('player_id', gs.player_id).single();
+                if (current) {
+                    await _supabase.from('player_stats').update({
+                        games_played: (current.games_played || 0) + 1,
+                        at_bats: (current.at_bats || 0) + (gs.at_bats || 0),
+                        hits: (current.hits || 0) + (gs.hits || 0),
+                        runs: (current.runs || 0) + (gs.runs || 0),
+                        rbi: (current.rbi || 0) + (gs.rbi || 0),
+                        walks: (current.walks || 0) + (gs.walks || 0),
+                        strikeouts: (current.strikeouts || 0) + (gs.strikeouts || 0)
+                    }).eq('player_id', gs.player_id);
+                }
+            }
+            
+            closeScoreboard();
+            alert('✅ Juego finalizado');
+            
+        } catch (error) {
+            console.error('Error finalizando juego:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    function selectEvent(type) { 
+        selectedEvent = type; 
+        document.querySelectorAll('.event-btn')?.forEach(b => b.classList.remove('active-event')); 
+        if (event?.target) event.target.classList.add('active-event'); 
+    }
+
+    function updateGameStateUI(game) {
+        if (!game) return;
+        const gs = game.game_state || {};
+        
+        const halfEl = document.getElementById('inning-half-display');
+        if (halfEl) halfEl.innerHTML = gs.half === 'top' ? '<span class="top">ALTA ▲</span>' : '<span>BAJA ▼</span>';
+        
+        ['base-1', 'base-2', 'base-3'].forEach((id, i) => {
+            const el = document.getElementById(id);
+            const key = ['first', 'second', 'third'][i];
+            if (el) el.classList.toggle('active', gs.bases?.[key]);
+        });
+        
+        for (let i = 1; i <= 3; i++) {
+            const el = document.getElementById('out-' + i);
+            if (el) el.classList.toggle('active', i <= (gs.outs || 0));
+        }
+    }
+
+    async function executePlay() {
+        if (!selectedEvent) { alert('Selecciona evento'); return; }
+        const pid = document.getElementById('sb-player-select')?.value;
+        if (!pid) { alert('Selecciona jugador'); return; }
+        if (!activeGameId) return;
+        
+        try {
+            // Obtener datos
+            const { data: game, error: gameError } = await _supabase.from('games').select('*').eq('id', activeGameId).single();
+            const { data: player, error: playerError } = await _supabase.from('players').select('*').eq('id', pid).single();
+            if (gameError || playerError) throw gameError || playerError;
+            
+            const gs = game.game_state || {};
+            const teamType = player.team_id === game.home_team_id ? 'home' : 'away';
+            let runs = 0, msg = '';
+            
+            // Obtener o crear stats del juego
+            let { data: gps } = await _supabase.from('game_player_stats').select('*').eq('game_id', activeGameId).eq('player_id', pid).maybeSingle();
+            if (!gps) {
+                const { data: newGps, error: insertError } = await _supabase.from('game_player_stats').insert({ game_id: activeGameId, player_id: pid }).select().single();
+                if (insertError) throw insertError;
+                gps = newGps;
+            }
+            
+            // Lógica de béisbol
+            switch(selectedEvent) {
+                case '1B': 
+                    gps.at_bats = (gps.at_bats || 0) + 1; gps.hits = (gps.hits || 0) + 1;
+                    if (gs.bases?.third) { runs++; gps.rbi = (gps.rbi || 0) + 1; }
+                    gs.bases.third = gs.bases.second; gs.bases.second = gs.bases.first; gs.bases.first = true;
+                    msg = 'Sencillo'; break;
+                case '2B': 
+                    gps.at_bats = (gps.at_bats || 0) + 1; gps.hits = (gps.hits || 0) + 1;
+                    if (gs.bases?.third) { runs++; gps.rbi = (gps.rbi || 0) + 1; }
+                    if (gs.bases?.second) { runs++; gps.rbi = (gps.rbi || 0) + 1; }
+                    gs.bases.third = gs.bases.first; gs.bases.second = true; gs.bases.first = false;
+                    msg = 'Doble'; break;
+                case '3B': 
+                    gps.at_bats = (gps.at_bats || 0) + 1; gps.hits = (gps.hits || 0) + 1;
+                    if (gs.bases?.third) { runs++; gps.rbi = (gps.rbi || 0) + 1; }
+                    if (gs.bases?.second) { runs++; gps.rbi = (gps.rbi || 0) + 1; }
+                    if (gs.bases?.first) { runs++; gps.rbi = (gps.rbi || 0) + 1; }
+                    gs.bases.third = true; gs.bases.second = false; gs.bases.first = false;
+                    msg = 'Triple'; break;
+                case 'HR': 
+                    gps.at_bats = (gps.at_bats || 0) + 1; gps.hits = (gps.hits || 0) + 1; gps.runs = (gps.runs || 0) + 1;
+                    let r = 0;
+                    if (gs.bases?.first) { r++; gps.rbi = (gps.rbi || 0) + 1; }
+                    if (gs.bases?.second) { r++; gps.rbi = (gps.rbi || 0) + 1; }
+                    if (gs.bases?.third) { r++; gps.rbi = (gps.rbi || 0) + 1; }
+                    runs = r + 1; gs.bases = { first: false, second: false, third: false };
+                    msg = '¡JONRÓN!'; break;
+                case 'BB': 
+                    gps.walks = (gps.walks || 0) + 1;
+                    if (gs.bases?.first && gs.bases?.second && gs.bases?.third) { runs++; gps.rbi = (gps.rbi || 0) + 1; }
+                    else if (gs.bases?.first && gs.bases?.second) gs.bases.third = true;
+                    else if (gs.bases?.first) gs.bases.second = true;
+                    gs.bases.first = true; msg = 'Base por bolas'; break;
+                case 'K': gps.at_bats = (gps.at_bats || 0) + 1; gps.strikeouts = (gps.strikeouts || 0) + 1; gs.outs = (gs.outs || 0) + 1; msg = 'Ponche'; break;
+                case 'OUT': gps.at_bats = (gps.at_bats || 0) + 1; gs.outs = (gs.outs || 0) + 1; msg = 'Out'; break;
+                case 'E': 
+                    if (gs.bases?.first && gs.bases?.second && gs.bases?.third) runs++;
+                    if (!gs.bases?.first) gs.bases.first = true;
+                    else if (!gs.bases?.second) gs.bases.second = true;
+                    else if (!gs.bases?.third) gs.bases.third = true;
+                    msg = 'Error'; break;
+            }
+            
+            // Cambio de inning
+            if (gs.outs >= 3) {
+                gs.outs = 0; gs.bases = { first: false, second: false, third: false };
+                if (gs.half === 'top') gs.half = 'bottom';
+                else { gs.half = 'top'; currentInningIndex++; }
+            }
+            
+            // Actualizar carreras del inning
+            if (runs > 0) {
+                const innings = game.innings || [];
+                if (!innings[currentInningIndex]) innings[currentInningIndex] = { home: 0, away: 0 };
+                innings[currentInningIndex][teamType] = (innings[currentInningIndex][teamType] || 0) + runs;
+                
+                // Actualizar hits/errors del equipo
+                const teamHits = game.team_hits || { home: 0, away: 0 };
+                const teamErrors = game.team_errors || { home: 0, away: 0 };
+                if (['1B','2B','3B','HR'].includes(selectedEvent)) teamHits[teamType] = (teamHits[teamType] || 0) + 1;
+                if (selectedEvent === 'E') teamErrors[teamType === 'home' ? 'away' : 'home'] = (teamErrors[teamType === 'home' ? 'away' : 'home'] || 0) + 1;
+                
+                await _supabase.from('games').update({ innings, team_hits: teamHits, team_errors: teamErrors, game_state: gs }).eq('id', activeGameId);
+            } else {
+                await _supabase.from('games').update({ game_state: gs }).eq('id', activeGameId);
+            }
+            
+            // Actualizar stats del juego
+            await _supabase.from('game_player_stats').update(gps).eq('id', gps.id);
+            
+            // UI updates
+            const { data: updatedGame } = await _supabase.from('games').select('*').eq('id', activeGameId).single();
+            if (updatedGame) {
+                window.currentGame = updatedGame;
+                renderScoreboard(updatedGame);
+                updateGameStateUI(updatedGame);
+                await renderBoxScore(updatedGame);
+            }
+            
+            // Log
+            const log = document.getElementById('last-play-log');
+            const logText = document.getElementById('log-text');
+            const logRuns = document.getElementById('log-runs');
+            if (log && logText && logRuns) {
+                log.classList.remove('hidden');
+                logText.innerText = `${player.name}: ${msg}`;
+                logRuns.innerText = runs > 0 ? `+${runs} R` : '';
+                logRuns.style.color = runs > 0 ? '#cc0000' : '#333';
+            }
+            
+            selectedEvent = null;
+            document.querySelectorAll('.event-btn')?.forEach(b => b.classList.remove('active-event'));
+            
+        } catch (error) {
+            console.error('Error ejecutando jugada:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function renderPlayerStatsSelect(game) {
+        const sel = document.getElementById('sb-player-select');
+        const msg = document.getElementById('sb-players-msg');
+        if (!sel) return;
+        
+        sel.innerHTML = '<option value="">Cargando...</option>';
+        
+        try {
+            let query = _supabase.from('players').select('*').or(`team_id.eq.${game.home_team_id},team_id.eq.${game.away_team_id}`);
+            if (!isAdmin()) query = query.eq('created_by', currentUser?.id);
+            
+            const { data: players, error } = await query;
+            if (error) throw error;
+            
+            if (!players?.length) {
+                if (msg) {
+                    msg.classList.remove('hidden');
+                    msg.innerHTML = isAdmin() ? '⚠️ No hay jugadores en estos equipos.' : '⚠️ No tienes jugadores registrados.<br>Registra desde 👕 Jugadores.';
+                }
+                sel.innerHTML = '<option value="">Sin jugadores</option>';
+                return;
+            }
+            
+            if (msg) msg.classList.add('hidden');
+            sel.innerHTML = '<option value="">Seleccionar jugador...</option>';
+            
+            players.forEach(p => {
+                const isHome = p.team_id === game.home_team_id;
+                sel.innerHTML += `<option value="${p.id}">${p.name} (${isHome ? 'Local' : 'Visita'})</option>`;
+            });
+            
+        } catch (error) {
+            console.error('Error cargando jugadores:', error);
+            sel.innerHTML = '<option value="">Error</option>';
+        }
+    }
+
+    async function renderBoxScore(game) {
+        const tb = document.getElementById('sb-stats-body');
+        if (!tb) return;
+        tb.innerHTML = '<tr><td colspan="8" class="loading">Cargando stats...</td></tr>';
+        
+        try {
+            const { data: stats, error } = await _supabase
+                .from('game_player_stats')
+                .select('*, players(name)')
+                .eq('game_id', game.id);
+            
+            if (error) throw error;
+            
+            tb.innerHTML = '';
+            if (!stats?.length) {
+                tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#666">Sin estadísticas aún</td></tr>';
+                return;
+            }
+            
+            stats.forEach(s => {
+                const avg = s.at_bats > 0 ? (s.hits / s.at_bats).toFixed(3) : '.000';
+                tb.innerHTML += `<tr>
+                    <td>${s.players?.name || 'Desconocido'}</td>
+                    <td>${s.at_bats || 0}</td><td>${s.hits || 0}</td><td>${s.runs || 0}</td>
+                    <td>${s.rbi || 0}</td><td>${s.walks || 0}</td><td>${s.strikeouts || 0}</td>
+                    <td style="font-weight:700;color:#003366">${avg}</td>
+                </tr>`;
+            });
+            
+        } catch (error) {
+            console.error('Error cargando stats:', error);
+            tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#dc2626">Error</td></tr>';
+        }
+    }
+
+    // === USUARIOS (SOLO ADMIN) ===
+    async function renderUsers() {
+        if (!isAdmin()) return;
+        const container = document.getElementById('users-list');
+        if (!container) return;
+        container.innerHTML = '<div class="loading">Cargando...</div>';
+        
+        try {
+            const { data: users, error } = await _supabase.from('profiles').select('*').order('full_name');
+            if (error) throw error;
+            
+            container.innerHTML = '';
+            users?.forEach(u => {
+                const isCurrent = u.id === currentUser?.id;
+                const card = document.createElement('div');
+                card.className = 'user-card' + (u.role === 'admin' ? ' admin' : '') + (u.enabled === false ? ' inactive' : '');
+                
+                const statusBadge = u.enabled ? '<span class="user-status active">🟢 Activo</span>' : '<span class="user-status inactive">🔴 Inactivo</span>';
+                const toggleBtn = !isCurrent ? `<button class="btn-toggle ${u.enabled ? 'active' : 'inactive'}" onclick="toggleUserStatus('${u.id}')">${u.enabled ? 'Inhabilitar' : 'Habilitar'}</button>` : '';
+                const editBtn = !isCurrent ? `<button class="btn btn-primary btn-sm" onclick="editUser('${u.id}')">Editar</button>` : '';
+                const deleteBtn = !isCurrent ? `<button class="btn btn-danger btn-sm" onclick="deleteUser('${u.id}')">Eliminar</button>` : '';
+                
+                card.innerHTML = `
+                    <div class="user-info-card">
+                        <div class="user-name">${u.full_name} ${isCurrent ? '(Tú)' : ''} ${statusBadge}</div>
+                        <div class="user-email">${u.email}</div>
+                        <span class="user-role ${u.role}">${u.role === 'admin' ? 'Administrador' : 'Usuario'}</span>
+                    </div>
+                    <div class="user-actions">${toggleBtn} ${editBtn} ${deleteBtn}</div>
+                `;
+                container.appendChild(card);
+            });
+            
+        } catch (error) {
+            console.error('Error cargando usuarios:', error);
+            container.innerHTML = '<div style="color:#dc2626">Error al cargar</div>';
+        }
+    }
+
+    async function toggleUserStatus(id) {
+        if (!isAdmin()) { alert('Solo admin'); return; }
+        if (id === currentUser?.id) { alert('No puedes modificar tu cuenta'); return; }
+        
+        try {
+            const { data: user, error: getError } = await _supabase.from('profiles').select('enabled, full_name').eq('id', id).single();
+            if (getError) throw getError;
+            
+            const newStatus = !user.enabled;
+            if (!confirm(`¿${newStatus ? 'Habilitar' : 'Inhabilitar'} a ${user.full_name}?`)) return;
+            
+            const { error } = await _supabase.from('profiles').update({ enabled: newStatus }).eq('id', id);
+            if (error) throw error;
+            
+            if (!newStatus) {
+                const session = await _supabase.auth.getSession();
+                if (session.data.session?.user?.id === id) {
+                    await logout();
+                    alert('Tu cuenta ha sido inhabilitada');
+                    return;
+                }
+            }
+            
+            alert(`✅ Usuario ${newStatus ? 'habilitado' : 'inhabilitado'}`);
+            await renderUsers();
+            
+        } catch (error) {
+            console.error('Error toggling user:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function editUser(id) {
+        const { data: user, error } = await _supabase.from('profiles').select('*').eq('id', id).single();
+        if (error || !user) return;
+        
+        document.getElementById('edit-user-id').value = user.id;
+        document.getElementById('edit-user-name').value = user.full_name;
+        document.getElementById('edit-user-email').value = user.email;
+        document.getElementById('edit-user-pass').value = '';
+        document.getElementById('edit-user-role').value = user.role;
+        
+        document.getElementById('users-list')?.classList.add('hidden');
+        document.getElementById('edit-user-form')?.classList.remove('hidden');
+    }
+
+    function cancelEditUser() {
+        document.getElementById('edit-user-form')?.classList.add('hidden');
+        document.getElementById('users-list')?.classList.remove('hidden');
+    }
+
+    async function saveUserEdit() {
+        const id = document.getElementById('edit-user-id')?.value;
+        const name = document.getElementById('edit-user-name')?.value.trim();
+        const email = document.getElementById('edit-user-email')?.value.trim();
+        const pass = document.getElementById('edit-user-pass')?.value;
+        const role = document.getElementById('edit-user-role')?.value;
+        
+        if (!name || !email) { alert('Nombre y email requeridos'); return; }
+        
+        try {
+            const updates = { full_name: name, email, role };
+            if (pass) updates.password = pass; // Nota: cambiar password requiere auth.updateUser
+            
+            const { error } = await _supabase.from('profiles').update(updates).eq('id', id);
+            if (error) throw error;
+            
+            if (id === currentUser?.id) {
+                currentProfile = { ...currentProfile, ...updates };
+                showApp();
+            }
+            
+            alert('✅ Usuario actualizado');
+            cancelEditUser();
+            await renderUsers();
+            
+        } catch (error) {
+            console.error('Error actualizando usuario:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function deleteUser(id) {
+        if (id === currentUser?.id) { alert('No puedes eliminar tu cuenta'); return; }
+        if (!confirm('¿Eliminar usuario? Sus registros permanecerán.')) return;
+        
+        try {
+            // Nota: No podemos eliminar de auth.users desde frontend, solo deshabilitar
+            const { error } = await _supabase.from('profiles').update({ enabled: false }).eq('id', id);
+            if (error) throw error;
+            
+            alert('✅ Usuario inhabilitado');
+            await renderUsers();
+            
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error: ' + error.message);
+        }
+    }
+
+    // === INICIALIZACIÓN ===
+    document.addEventListener('DOMContentLoaded', async () => {
+        // Inicializar altura/peso dropdowns
+        initHeightWeight();
+        
+        // Suscribirse a cambios de auth
+        _supabase.auth.onAuthStateChange((event, session) => {
+            if (event === 'SIGNED_OUT') {
+                currentUser = null;
+                currentProfile = null;
+                document.getElementById('app-container')?.classList.remove('active');
+                document.getElementById('login-screen').style.display = 'flex';
+            }
+        });
+        
+        // Iniciar app
+        await initAuth();
+    });
+</script>
+
+</body>
+</html>
